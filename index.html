@@ -1,6 +1,6 @@
 <title>L'Attaque des Tétines</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="build" content="20261230173315">
+<meta name="build" content="20261230174045">
 <script>/* site en ligne : si une version plus récente est publiée, la page se recharge une fois (le navigateur gardait l'ancienne jusqu'à 10 min) */
 (function(){try{if(!/github\.io$/.test(location.hostname))return;const cur=(document.querySelector('meta[name="build"]')||{}).content;
   fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/<meta name="build" content="([^"]+)"/);
@@ -382,7 +382,7 @@ button:disabled{opacity:.35;cursor:not-allowed;filter:none;}
           <div><kbd>C</kbd> salto · <kbd>X</kbd> vrille (maintenir : vrille continue)</div>
           <div><kbd>F</kbd> tourbillon</div>
           <div><kbd>B</kbd> lames / lances / pistolets (PvP)</div>
-          <div><kbd>V</kbd> ou <kbd>1</kbd>–<kbd>4</kbd> caméra · <kbd>5</kbd> vue bonus</div>
+          <div><kbd>1</kbd>–<kbd>4</kbd> caméra · <kbd>5</kbd> vue bonus</div>
           <div><kbd>T</kbd> / <kbd>Clic molette</kbd> verrouiller un titan</div>
           <div><kbd>R</kbd> demi-tour · <kbd>Molette</kbd> zoom</div>
           <div><kbd>H</kbd> salut militaire</div>
@@ -4226,7 +4226,7 @@ function updHUD(){
     $('xpB').style.width=(save.xp/need(save.level)*100)+'%';
     // viseur
     const m=save.camMode;
-    $('camT').innerHTML=m==='lock'?(lockT&&!lockT.gone&&lockT.state!=='dead'?`Verrouillé : <b>${lockT.cfg.name}</b> · T changer · V mode`:'Verrouillage : <b>aucune cible</b> · T'):m==='auto'?'Caméra <b>Auto</b> · V changer':m==='fps'?'Caméra <b>Première personne</b> · V changer':'Caméra <b>Libre</b> · V changer';
+    $('camT').innerHTML=m==='lock'?(lockT&&!lockT.gone&&lockT.state!=='dead'?`Verrouillé : <b>${lockT.cfg.name}</b> · T changer · 1 à 4 caméra`:'Verrouillage : <b>aucune cible</b> · T'):m==='auto'?'Caméra <b>Auto</b> · 1 à 4 changer':m==='fps'?'Caméra <b>Première personne</b> · 1 à 4 changer':'Caméra <b>Libre</b> · 1 à 4 changer';
     ray.set(camera.position,aimDir(0,0,tA));ray.far=ST.hookRange+14;
     const hits=ray.intersectObjects(hookables,false);const c=$('cross');
     const ok=hits.length&&hits[0].point.distanceTo(p.center)<=ST.hookRange;
@@ -4319,7 +4319,7 @@ const TUTO={on:false,i:0,okT:0,mv:0,d0:null,flip:false,roll:false,cam0:null,paus
     {tab:'gfx',t:'Clique sur l\'onglet <b>Options</b> : graphismes, jouabilité (caméra, souris, style de course), première personne et son. Si le jeu rame, baisse les ombres ou la distance de vue.',ok:T=>state==='pause'&&menuTab==='gfx'&&T.st>1},
     {tab:'ctl',t:'Clique sur l\'onglet <b>Commandes</b> : la liste de toutes les touches.',ok:T=>state==='pause'&&menuTab==='ctl'&&T.st>1},
     {target:'#resumeBtn',t:'Reviens au jeu : <b class="k">Tab</b> ou le bouton <b>Reprendre</b>.',ok:()=>state==='play'},
-    {cam:'libre',t:'Les vues : <b class="k">1</b> à <b class="k">4</b> (ou <b class="k">V</b> pour passer à la suivante). Appuie sur <b class="k">1</b> : vue <b>Libre</b>, tu tournes la caméra avec la souris, le viseur reste au centre.',ok:T=>T.camT>1.5},
+    {cam:'libre',t:'Les vues : <b class="k">1</b> à <b class="k">4</b>. Appuie sur <b class="k">1</b> : vue <b>Libre</b>, tu tournes la caméra avec la souris, le viseur reste au centre.',ok:T=>T.camT>1.5},
     {cam:'lock',t:'Appuie sur <b class="k">2</b> : vue <b>Verrouillage</b>, la caméra reste fixée sur un titan (<b class="k">T</b> ou clic molette pour en viser un autre).',ok:T=>T.camT>1.5},
     {cam:'auto',t:'Appuie sur <b class="k">3</b> : vue <b>Auto</b>, la caméra suit tes mouvements toute seule.',ok:T=>T.camT>1.5},
     {cam:'fps',t:'Appuie sur <b class="k">4</b> : vue <b>Première personne</b>, à travers les yeux du soldat. Garde ensuite la vue que tu préfères.',ok:T=>T.camT>1.5},
@@ -4397,7 +4397,6 @@ addEventListener('keydown',e=>{
     case'KeyF':if(grab){if(HAS('tourbillon'))escapeGrab();else struggleGrab();}else if(!egSwitchUse())spinAttack();break;   // F ne fait jamais exploser les lances : seul le clic gauche maintenu le fait
     case'KeyB':toggleWeapon();break;
     case'Digit1':setCamMode('libre');break;case'Digit2':setCamMode('lock');break;case'Digit3':setCamMode('auto');break;case'Digit4':setCamMode('fps');break;case'Digit5':setCamMode('cine');break;   // rangée de chiffres : même choix de caméra que le pavé numérique
-    case'KeyV':cycleCam();break;
     case'Numpad1':setCamMode('libre');break;case'Numpad2':setCamMode('lock');break;case'Numpad3':setCamMode('auto');break;case'Numpad4':setCamMode('fps');break;case'Numpad5':setCamMode('cine');break;   // choix direct de la caméra
     case'Numpad0':cycleCam();break;
     case'KeyT':nextLock();break;
@@ -4468,7 +4467,7 @@ const PAD_ACTS=[
  ['weapon','Changer d\'arme','Lames, lances, pistolets, portal gun.','KeyB',3],
  ['sheath','Ranger / sortir les lames','','KeyG',13],
  ['salute','Salut','','KeyH',14],
- ['cam','Changer de caméra','Libre, verrouillage, auto, 1re personne.','KeyV',12],
+ ['cam','Changer de caméra','Libre, verrouillage, auto, 1re personne.','cam',12],
  ['target','Cibler un titan','Change de titan ciblé (caméra verrouillage).','KeyT',11],
  ['turn','Demi-tour','La caméra se retourne.','KeyR',15],
  ['zoom','Distance de la caméra','Passe de proche à moyenne à lointaine.','zoom',8],
@@ -4500,6 +4499,7 @@ function padAct(id,down){const a=PAD_ACTS.find(x=>x[0]===id);if(!a)return;const 
   if(t==='prim'){if(down){if(state!=='play')return;if(padAs('napeTurn'))padNapeTurn();primDown();}else primUp();return;}
   if(t==='sec'){if(down){if(state!=='play')return;PAD.firing=true;try{secDown();}finally{PAD.firing=false;}}else secUp();return;}
   if(t==='zoom'){if(down&&state==='play'){const Z=[3.2,5.2,8.5];let i=Z.findIndex(z=>zoomBase<z-.05);if(i<0)i=0;setZoom(Z[i]);}return;}
+  if(t==='cam'){if(down&&state==='play')cycleCam();return;}   /* la touche V du clavier ne change plus la caméra ; à la manette, le bouton reste */
   if(t==='pause'){if(down){if(NET.on&&NET.menu)resume();else if(state==='play')pause();else if(state==='pause')resume();}return;}
   if(id==='hookL'||id==='hookR'){PAD.firing=down;try{padKey(t,down);}finally{PAD.firing=false;}return;}
   padKey(t,down);}
