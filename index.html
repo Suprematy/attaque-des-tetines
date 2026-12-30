@@ -1,6 +1,6 @@
 <title>L'Attaque des Tétines</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<meta name="build" content="20261203175509">
+<meta name="build" content="20261230173315">
 <script>/* site en ligne : si une version plus récente est publiée, la page se recharge une fois (le navigateur gardait l'ancienne jusqu'à 10 min) */
 (function(){try{if(!/github\.io$/.test(location.hostname))return;const cur=(document.querySelector('meta[name="build"]')||{}).content;
   fetch(location.pathname+'?b='+Date.now(),{cache:'no-store'}).then(r=>r.ok?r.text():'').then(t=>{const m=t.match(/<meta name="build" content="([^"]+)"/);
@@ -405,6 +405,7 @@ button:disabled{opacity:.35;cursor:not-allowed;filter:none;}
     <div id="coopHome">
       <div class="row" style="margin-bottom:12px"><button id="coopCreate">Créer une partie</button></div>
       <div class="row"><input id="coopCode" maxlength="5" placeholder="CODE" autocomplete="off"><button id="coopJoin" class="ghost">Rejoindre</button></div>
+      <p class="note" id="coopSaved" style="margin-top:12px" hidden></p>
     </div>
     <div id="coopRoom" hidden>
       <div class="eyebrow" style="margin:0 0 2px">Code de la partie</div>
@@ -412,10 +413,11 @@ button:disabled{opacity:.35;cursor:not-allowed;filter:none;}
       <div class="eyebrow" style="margin:0 0 4px">Escouade</div>
       <div id="coopList"></div>
       <div id="pvpRoom" hidden style="margin-top:12px"></div>
+      <div id="coopRuns" class="row" style="margin-top:14px" hidden></div>
       <div class="row" style="margin-top:14px"><button id="coopStart">Lancer la partie</button><span id="coopWait" class="note" hidden>L'hôte lance la partie quand tout le monde est là.</span><button id="coopQuit" class="ghost">Quitter la partie</button></div>
     </div>
     <p class="note" id="coopMsg" style="min-height:1.4em;margin-top:12px"></p>
-    <p class="note">La carte et le moment de la journée sont ceux de l'hôte. Chacun garde l'apparence de son soldat. Chaque partie repart de zéro (niveau 1, aucun point), sans toucher à ta progression solo. Un soldat à terre revient au combat après 30 secondes ; si tous les autres tombent pendant ce temps, la partie est perdue. L'expérience gagnée par l'un est versée à l'identique à toute l'escouade, et chaque boss vaincu donne le même point de compétence à chacun. Tous les boss, de l'Assaillant au Titan Originel, sont plus résistants quand l'escouade est nombreuse ; n'importe quel soldat peut les achever.</p>
+    <p class="note">La carte et le moment de la journée sont ceux de l'hôte. Chacun garde l'apparence de son soldat. Une nouvelle partie commence au niveau 1, sans toucher à ta progression solo. La partie est sauvegardée chez chaque joueur : l'hôte peut la reprendre plus tard à la même vague, et chacun retrouve son niveau et ses techniques. Il y a plus de caisses de lames quand vous êtes plus nombreux. Un soldat à terre revient au combat après 30 secondes ; si tous les autres tombent pendant ce temps, la partie est perdue. L'expérience gagnée par l'un est versée à l'identique à toute l'escouade, et chaque boss vaincu donne le même point de compétence à chacun. Tous les boss, de l'Assaillant au Titan Originel, sont plus résistants quand l'escouade est nombreuse ; n'importe quel soldat peut les achever.</p>
     <div class="row"><button id="coopBack" class="ghost">Retour</button></div>
   </div>
 </div>
@@ -490,6 +492,16 @@ function useProfile(name){if(save.prof===name)return;const D=PROF_DEF(),snap={};
   const nx=Object.assign(PROF_DEF(),save.profiles[name]||{});for(const k of PROF_KEYS)save[k]=JSON.parse(JSON.stringify(nx[k]));
   save.prof=name;ST=calcStats();persist();}
 function profVal(name,k){if(save.prof===name)return save[k];const p=save.profiles[name];return p&&p[k]!==undefined?p[k]:PROF_DEF()[k];}
+/* ----- parties coop sauvegardées : chaque joueur garde, dans son navigateur, SA progression (niveau, stats, techniques) et la vague atteinte.
+   Une partie porte un numéro (rid) commun à toute l'escouade : quand l'hôte la reprend, chacun retrouve la sienne. ----- */
+function coopRunCommit(end){const c=save.coopCur;if(!c)return;const p={};for(const k of PROF_KEYS)p[k]=JSON.parse(JSON.stringify(profVal('coop',k)));
+  if(c.w>1||p.level>1||p.xp>0)save.coopRuns=[{rid:c.rid,mode:c.mode,w:c.w,names:c.names||[],at:Date.now(),p}].concat((save.coopRuns||[]).filter(r=>r.rid!==c.rid)).slice(0,8);
+  if(end)save.coopCur=null;persist();}
+const coopRunsOf=mode=>(save.coopRuns||[]).filter(r=>r&&r.p&&(r.mode===mode||r.mode==='?'&&(mode==='rpg'||mode==='normal')));
+const coopRunTxt=r=>'vague '+r.w+' · niveau '+r.p.level+(r.names&&r.names.length?' · avec '+r.names.join(', '):'');
+if(!Array.isArray(save.coopRuns)){save.coopRuns=[];   /* première ouverture avec cette version : la dernière partie coop jouée avant est récupérée */
+  const w=profVal('coop','bestWave'),lv=profVal('coop','level');if(w>1&&lv>1){const ab=profVal('coop','abil')||{};save.coopCur={rid:'avant-reprise',mode:Object.keys(ab).length?'rpg':'?',w,names:[]};}}
+if(save.coopCur)coopRunCommit(true);   // page fermée en pleine partie : tout ce qui avait été gagné est gardé
 // techniques : en mode RPG elles s'achètent ; ailleurs, le « kit de base » est toujours disponible (et les bonus n'existent pas)
 const ABIL=[   // uniquement ce qu'un soldat apprend par l'entraînement ou l'expérience (une recrue ne sait pas courir sur les murs)
   {k:'souffle',name:'Second souffle',cost:5,desc:'Instinct de survie du vétéran : une fois par vague (en RPG ; toutes les 3 vagues dans les autres modes), un coup mortel te laisse à 1 PV, invulnérable un instant.'},
@@ -3939,8 +3951,18 @@ const bottles=[];const BOTTLE_N=MAP==='district'?48:40,CRATE_N=MAP==='district'?
 const btlMat=sMat(0x4f6b58,{roughness:.35,metalness:.55}),btlCapM=sMat(0xd5dce1,{roughness:.2,metalness:.9});
 const beamMat=new THREE.MeshBasicMaterial({color:0x8dffb8,transparent:true,opacity:.16,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide});
 const beamGeo=new THREE.CylinderGeometry(.3,.6,36,12,1,true);beamGeo.translate(0,18,0);
-function bottleSpot(){
-  for(let i=0;i<80;i++){
+/* caisses de lames : autant de titans en plus, autant de caisses en plus (+80 % par joueur supplémentaire ; chaque joueur a les siennes) */
+const crateGoal=()=>Math.round(CRATE_N*coopK());
+/* une caisse ou une bonbonne = 14 petits objets : fondus en un seul par matière, bien plus légers à dessiner, même apparence */
+const PROP_BAKE={};
+function propBody(kind,build){const BGU=THREE.BufferGeometryUtils,body=new THREE.Group();let L=PROP_BAKE[kind];
+  if(!L){build(body);if(!BGU)return body;body.updateMatrixWorld(true);const by=new Map();
+    body.traverse(o=>{if(!o.isMesh)return;const g=o.geometry.index?o.geometry.toNonIndexed():o.geometry.clone();for(const a of Object.keys(g.attributes))if(a!=='position'&&a!=='normal'&&a!=='uv')g.deleteAttribute(a);g.clearGroups();g.applyMatrix4(o.matrixWorld);
+      if(!by.has(o.material))by.set(o.material,{mat:o.material,sh:o.castShadow,geos:[]});by.get(o.material).geos.push(g);});
+    L=[...by.values()].map(b=>({mat:b.mat,sh:b.sh,geo:BGU.mergeBufferGeometries(b.geos,false)}));if(L.some(b=>!b.geo))return body;PROP_BAKE[kind]=L;body.clear();}
+  for(const b of L){const m=new THREE.Mesh(b.geo,b.mat);m.castShadow=b.sh;m.raycast=()=>{};body.add(m);}return body;}
+function bottleSpot(kind){const k=coopK();
+  for(let i=0;i<160;i++){
     let x,z,y=0;
     if(Math.random()<.24){   // hors des murs : de quoi se ravitailler en combattant dehors
       x=(Math.random()-.5)*940;z=(Math.random()-.5)*940;if(insideDepth(x,z)>-14)continue;y=groundY(x,z);if(y>25)continue;const yy=y+1;if(solidAt(x,yy,z)||solidAt(x+2.5,yy,z)||solidAt(x-2.5,yy,z))continue;
@@ -3952,36 +3974,37 @@ function bottleSpot(){
       y=groundY(x,z);const yy=y+1;if(solidAt(x,yy,z)||solidAt(x+2.5,yy,z)||solidAt(x-2.5,yy,z)||solidAt(x,yy,z+2.5)||solidAt(x,yy,z-2.5))continue;
     }
     const c=new V3(x,y,z);
-    if(bottles.some(b=>b.g.position.distanceTo(c)<40))continue;
+    const gap=(k>1?40/Math.sqrt(k):40)*(i>80?.5:1),mix=k>1?14:gap;   /* plus de joueurs : caisses plus rapprochées, et moins loin des bonbonnes */
+    if(bottles.some(b=>b.g.position.distanceTo(c)<(b.kind===kind?(kind==='blade'?gap:40*(i>80?.5:1)):mix)))continue;
     return c;
   }
   return new V3(0,0,40);
 }
 const crateMat=sMat(0x6b4a2c,{roughness:.8}),crateBandM=sMat(0x3a2a1c,{roughness:.6}),bladeBeamMat=beamMat.clone();bladeBeamMat.color.set(0xffd27a);
 function spawnCrate(){
-  const g=new THREE.Group();g.position.copy(bottleSpot());
-  const body=new THREE.Group();body.position.y=1.0;g.add(body);
-  pm(boxGeo,crateMat,body,0,0,0,1.1,.7,.7);for(const x of [-.45,.45])pm(boxGeo,crateBandM,body,x,0,0,.08,.74,.74);
-  for(let i=0;i<4;i++){const b=pm(boxGeo,btlCapM,body,-.3+i*.2,.42,0,.06,.16,.62);b.rotation.x=.1;}   // lames de rechange qui dépassent
+  const g=new THREE.Group();g.position.copy(bottleSpot('blade'));
+  const body=propBody('blade',body=>{pm(boxGeo,crateMat,body,0,0,0,1.1,.7,.7);for(const x of [-.45,.45])pm(boxGeo,crateBandM,body,x,0,0,.08,.74,.74);
+    for(let i=0;i<4;i++){const b=pm(boxGeo,btlCapM,body,-.3+i*.2,.42,0,.06,.16,.62);b.rotation.x=.1;}});   // lames de rechange qui dépassent
+  body.position.y=1.0;g.add(body);
   g.add(new THREE.Mesh(beamGeo,bladeBeamMat));scene.add(g);
   const mk=document.createElement('div');mk.className='mk blade';mk.innerHTML='<div class="d"></div><div class="ds"></div>';$('markers').appendChild(mk);
   bottles.push({g,body,mk,t:Math.random()*TAU,kind:'blade'});
 }
 function spawnBottle(){
-  const g=new THREE.Group();g.position.copy(bottleSpot());
-  const body=new THREE.Group();body.position.y=1.2;g.add(body);
-  pm(cylG8,btlMat,body,0,0,0,.32,1.1,.32);pm(sphG,btlMat,body,0,.55,0,.32,.16,.32);pm(sphG,btlMat,body,0,-.55,0,.32,.12,.32);
-  pm(cylG8,btlCapM,body,0,.78,0,.1,.18,.1);pm(boxGeo,btlCapM,body,0,.9,0,.28,.05,.06);
-  pm(torG,btlCapM,body,0,.25,0,.34,.3,.34);pm(torG,btlCapM,body,0,-.25,0,.34,.3,.34);
+  const g=new THREE.Group();g.position.copy(bottleSpot('gas'));
+  const body=propBody('gas',body=>{pm(cylG8,btlMat,body,0,0,0,.32,1.1,.32);pm(sphG,btlMat,body,0,.55,0,.32,.16,.32);pm(sphG,btlMat,body,0,-.55,0,.32,.12,.32);
+    pm(cylG8,btlCapM,body,0,.78,0,.1,.18,.1);pm(boxGeo,btlCapM,body,0,.9,0,.28,.05,.06);
+    pm(torG,btlCapM,body,0,.25,0,.34,.3,.34);pm(torG,btlCapM,body,0,-.25,0,.34,.3,.34);});
+  body.position.y=1.2;g.add(body);
   g.add(new THREE.Mesh(beamGeo,beamMat));
   scene.add(g);
   const mk=document.createElement('div');mk.className='mk gas';mk.innerHTML='<div class="d"></div><div class="ds"></div>';$('markers').appendChild(mk);
   bottles.push({g,body,mk,t:Math.random()*TAU,kind:'gas'});
 }
 function removeBottle(b){scene.remove(b.g);b.mk.remove();const i=bottles.indexOf(b);if(i>=0)bottles.splice(i,1);}
-function resetBottles(){while(bottles.length)removeBottle(bottles[0]);bottleRespawn=[];for(let i=0;i<BOTTLE_N;i++)spawnBottle();for(let i=0;i<CRATE_N;i++)spawnCrate();}
+function resetBottles(){while(bottles.length)removeBottle(bottles[0]);bottleRespawn=[];for(let i=0;i<BOTTLE_N;i++)spawnBottle();for(let i=crateGoal();i>0;i--)spawnCrate();}
 function updBottles(dt){
-  for(let i=bottleRespawn.length-1;i>=0;i--){const r=bottleRespawn[i];r.t-=dt;if(r.t<=0){bottleRespawn.splice(i,1);if(r.kind==='blade')spawnCrate();else spawnBottle();}}
+  for(let i=bottleRespawn.length-1;i>=0;i--){const r=bottleRespawn[i];r.t-=dt;if(r.t<=0){bottleRespawn.splice(i,1);if(r.kind==='blade'){if(bottles.filter(b=>b.kind==='blade').length<crateGoal())spawnCrate();}else spawnBottle();}}   /* un coéquipier est parti : on revient au nombre qu'il faut */
   const W=innerWidth,H=innerHeight;
   for(const b of [...bottles]){
     b.t+=dt;b.body.rotation.y+=dt*1.2;b.body.position.y=(b.kind==='blade'?1.0:1.2)+Math.sin(b.t*2)*.15;
@@ -3995,7 +4018,7 @@ function updBottles(dt){
     let x=(tA.x*.5+.5)*W,y=(-tA.y*.5+.5)*H,edge=false;
     if(tA.z>1){x=W-x;y=H-y;edge=true;}
     if(x<28||x>W-28||y<28||y>H-28)edge=true;
-    const low=b.kind==='blade'?(player.spareBlades<=2||player.blade<CFG.bladeDurability*.3):player.gas<45,show=d<260&&(!edge||low);
+    const low=b.kind==='blade'?(player.spareBlades<=2||player.blade<CFG.bladeDurability*.3):player.gas<45,show=d<(b.kind==='blade'&&!low?260/Math.sqrt(coopK()):260)&&(!edge||low);
     b.mk.style.display=show?'':'none';if(!show)continue;
     b.mk.style.transform=`translate(${clamp(x,28,W-28)}px,${clamp(y,28,H-28)}px)`;b.mk.classList.toggle('edge',edge);b.mk.lastChild.textContent=Math.round(d)+' m';
   }
@@ -4227,7 +4250,7 @@ function showTut(){const h=$('hint');if(gameMode==='tuto'||gameMode==='train'){h
 /* ================= WAVES ================= */
 let wave=1,toSpawn=0,spawnT=0,waveBreak=0;var gameMode='normal';
 let waveSnap=null,GID=0;   // GID : numéro de la partie en cours ; la progression notée au début d'une manche ne sert qu'à cette partie-là
-function startWave(n){wave=n;carnetWave(n);waveSnap={gid:GID,prof:save.prof,level:save.level,xp:save.xp,points:save.points,kills:save.kills,spec:save.spec,spec2:save.spec2,tp:save.tp||0,abil:JSON.parse(JSON.stringify(save.abil||{})),stats:JSON.parse(JSON.stringify(save.stats))};   // progression au début de la manche
+function startWave(n){wave=n;carnetWave(n);if(NET&&NET.on)NET.runWave(n);waveSnap={gid:GID,prof:save.prof,level:save.level,xp:save.xp,points:save.points,kills:save.kills,spec:save.spec,spec2:save.spec2,tp:save.tp||0,abil:JSON.parse(JSON.stringify(save.abil||{})),stats:JSON.parse(JSON.stringify(save.stats))};   // progression au début de la manche
   if(gameMode==='rpg'||(n-1)%3===0||player.souffleUsed===undefined){if(player.souffleUsed&&gameMode!=='rpg'&&HAS('souffle'))feed('Second souffle de nouveau prêt','gold');player.souffleUsed=false;}   /* équilibrage : en RPG (acheté) il revient à chaque vague ; dans les modes où tout est donné, une fois toutes les 3 vagues */
   if(ORIG&&ORIG.dead)clearOriginel();
   if(gameMode==='pvp'){toSpawn=0;waveBreak=0;if(!(NET.on&&!NET.host))PV.begin();return;}
@@ -7311,7 +7334,7 @@ $('look').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)
    Tout le monde affiche les titans à partir d'un tampon de poses : ce petit retard permet un ralenti LOCAL (kill, visée)
    qui est ensuite rattrapé en accéléré, sans jamais ralentir les autres joueurs. Seule la fin d'une vague ralentit tout le monde. */
 const N_MODES={normal:'Mode classique',rpg:'Mode RPG',boss:'Vague de boss',rumbling:'The Rumbling',pvp:'PvP'};
-const NET_V=6,N_INTERP=.1,N_DEBT=.6,N_DEBT_RE=.2,N_CATCH=1.2,N_RN=96,N_PST=114,N_TS=72,N_PSN=59,N_RESPAWN=30;
+const NET_V=7,N_INTERP=.1,N_DEBT=.6,N_DEBT_RE=.2,N_CATCH=1.2,N_RN=96,N_PST=114,N_TS=72,N_PSN=59,N_RESPAWN=30;
 const N_ST=['walk','attack','kick','stomp','guard','grab','bite','snap','dead'],N_PB=[0,1,8,10],N_BF=['enraged','guardUp','armorT','steam','weaponOn','weaponKind','spikeT','harden','dashT','prepT','recoverT','phaseN','hardT','hardHP'],N_JN=['spine','head','uaL','uaR','faL','faR','thL','thR','shL','shR'];
 const nBuf=x=>x instanceof ArrayBuffer?x:(x.byteOffset===0&&x.byteLength===x.buffer.byteLength?x.buffer:x.buffer.slice(x.byteOffset,x.byteOffset+x.byteLength)),nI16=x=>x instanceof Int16Array?x:new Int16Array(nBuf(x)),nF32=x=>x instanceof Float32Array?x:new Float32Array(nBuf(x));
 const nEsc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -7486,7 +7509,11 @@ var NET={mode:'normal',on:false,host:false,lobby:false,started:false,welcomed:fa
   setName(){this.myName=($('coopName').value||'').trim().slice(0,14)||'Soldat';save.coopName=this.myName;persist();},
   openMenu(mode){if(mode&&N_MODES[mode]&&!this.lobby)this.mode=mode;$('coopModeT').textContent='Coop · '+N_MODES[this.mode];$('start').hidden=true;$('coop').hidden=false;$('coopName').value=save.coopName||'';this.msg('');this.uiRoom();},
   closeMenu(){if(this.lobby)this.leave();$('coop').hidden=true;$('start').hidden=false;},
-  uiRoom(){const inRoom=this.lobby&&!!this.tx;$('pvpRoom').hidden=!(inRoom&&this.mode==='pvp');if(inRoom&&this.mode==='pvp')$('pvpRoom').innerHTML=PV.edHTML('room');$('coopHome').hidden=inRoom;$('coopRoom').hidden=!inRoom;$('coopModeT').textContent='Coop · '+N_MODES[this.mode];if(!inRoom)return;$('coopCodeT').textContent=this.code;
+  uiRoom(){const inRoom=this.lobby&&!!this.tx;$('pvpRoom').hidden=!(inRoom&&this.mode==='pvp');if(inRoom&&this.mode==='pvp')$('pvpRoom').innerHTML=PV.edHTML('room');$('coopHome').hidden=inRoom;$('coopRoom').hidden=!inRoom;$('coopModeT').textContent='Coop · '+N_MODES[this.mode];
+    const runs=this.mode==='pvp'?[]:coopRunsOf(this.mode).slice(0,3),sv=$('coopSaved');sv.hidden=!runs.length;if(runs.length)sv.textContent='Partie sauvegardée : '+coopRunTxt(runs[0])+'. Pour la continuer : crée une partie, attends tes coéquipiers, puis choisis « Reprendre ».';
+    if(!inRoom)return;$('coopCodeT').textContent=this.code;
+    {const box=$('coopRuns'),on=this.host&&runs.length>0;box.hidden=!on;box.innerHTML=on?runs.map(r=>'<button data-run="'+nEsc(r.rid)+'">Reprendre : '+nEsc(coopRunTxt(r))+'</button>').join(''):'';for(const b of box.querySelectorAll('[data-run]'))b.onclick=()=>this.startHost((save.coopRuns||[]).find(r=>r.rid===b.dataset.run));
+      $('coopStart').textContent=on?'Nouvelle partie (vague 1)':'Lancer la partie';$('coopStart').classList.toggle('ghost',on);}
     const L=this.host?[[0,this.myName]].concat([...this.rem.values()].map(R=>[R.id,R.name])):this.lobbyPl;
     $('coopList').innerHTML=L.map(p=>'<div>'+nEsc(p[1])+(p[0]===0?' · hôte':'')+(p[0]===this.id&&this.welcomed?' (toi)':'')+'</div>').join('')||'<div>Connexion…</div>';
     $('coopStart').hidden=!this.host;$('coopWait').hidden=this.host;},
@@ -7507,13 +7534,20 @@ var NET={mode:'normal',on:false,host:false,lobby:false,started:false,welcomed:fa
   hostGone(){if(!(this.on||this.lobby))return;const was=this.on;this.leave();if(was){toMainMenu();this.openMenu();this.msg('L\'hôte a quitté la partie.');}else{this.msg('L\'hôte a fermé la partie.');this.uiRoom();}},
   leave(){if(PV.on)PV.stop();if(this.tx){try{this.tx.close();}catch(e){}}this.tx=null;for(const R of this.rem.values())this.rmRem(R);this.rem.clear();this.names.clear();
     this.on=this.lobby=this.started=this.host=this.dead=this.over=this.lock=false;this.welcomed=false;this.debt=0;this.shared=0;this.poss=null;this.q.length=0;this.tmap.clear();
-    this.menu=false;$('pause').hidden=true;if(save.prof==='coop')useProfile('classic');
+    this.menu=false;$('pause').hidden=true;coopRunCommit(true);if(save.prof==='coop')useProfile('classic');
     $('team').hidden=true;$('coopDown').hidden=true;$('coopBub').hidden=true;$('retryBtn').hidden=false;$('retryBtn').textContent='Améliorer et réessayer';pTrick.position.y=0;},
-  startHost(){if(!this.host||!this.tx||this.started)return;this.started=true;this.lobby=false;const pl=[[0,this.myName,Object.assign({},getLook())]];for(const R of this.rem.values())pl.push([R.id,R.name,R.look]);
+  // partie sauvegardée : numéro commun, vague en cours, coéquipiers (mis à jour à chaque vague ; l'expérience, elle, est enregistrée à chaque gain)
+  runBegin(){if(gameMode==='pvp'){save.coopCur=null;return;}save.coopCur={rid:this.rid,mode:gameMode,w:wave,names:[...this.names].filter(([id])=>id!==this.id).map(([,n])=>n)};coopRunCommit(false);
+    if(this.res){const own=this.resOwn,lv=save.level;setTimeout(()=>feed(own?'Partie coop reprise : vague '+wave+' · niveau '+lv:'Tu rejoins la partie au niveau '+lv+' : '+save.points+' points à répartir (Tab)','gold'),1500);}},
+  runWave(n){if(this.on&&save.coopCur&&gameMode!=='pvp'){save.coopCur.w=n;coopRunCommit(false);}},
+  startHost(run){if(!this.host||!this.tx||this.started)return;run=run&&run.p&&this.mode!=='pvp'?run:null;this.rid=run?run.rid:Date.now().toString(36)+Math.random().toString(36).slice(2,8);this.res=run?{rid:run.rid,lv:run.p.level}:null;this.started=true;this.lobby=false;const pl=[[0,this.myName,Object.assign({},getLook())]];for(const R of this.rem.values())pl.push([R.id,R.name,R.look]);
     if(this.mode==='pvp'){this.begin(pl);startGame(1,'pvp');this.bc({k:'start',w:1,pl:pl.concat(PV.botPl()),mode:'pvp',pv:PV.pack()});this.lastWave=wave;return;}
-    this.bc({k:'start',w:1,pl,mode:this.mode});this.begin(pl);startGame(1,this.mode);this.place();this.lastWave=wave;},
+    const w=run?Math.max(1,run.w|0):1;this.bc({k:'start',w,pl,mode:this.mode,rid:this.rid,res:run?run.p.level:0});this.begin(pl);startGame(w,this.mode);this.place();this.lastWave=wave;this.runBegin();},
   // nouvelle partie multijoueur : profil à part, remis à zéro (la progression solo n'est pas touchée)
-  zero(){if(!this.fresh)return;this.fresh=false;const D=PROF_DEF();for(const k of PROF_KEYS)save[k]=JSON.parse(JSON.stringify(D[k]));save.weapon='blade';if(gameMode==='pvp'){save.level=10;save.points=10;}ST=calcStats();persist();},
+  zero(){if(!this.fresh)return;this.fresh=false;const D=PROF_DEF();
+    if(this.res&&gameMode!=='pvp'){const r=(save.coopRuns||[]).find(x=>x.rid===this.res.rid);this.resOwn=!!r;   /* reprise : chacun retrouve sa progression ; un nouveau venu arrive au niveau de l'hôte, points à répartir */
+      if(r)Object.assign(D,JSON.parse(JSON.stringify(r.p)));else{D.level=clamp(this.res.lv|0,1,300);D.points=(D.level-1)*(gameMode==='boss'?2:1);}}
+    for(const k of PROF_KEYS)save[k]=JSON.parse(JSON.stringify(D[k]));save.weapon='blade';if(gameMode==='pvp'){save.level=10;save.points=10;}ST=calcStats();persist();},
   begin(pl){$('coop').hidden=true;this.on=true;this.fresh=true;this.menu=false;this.dead=false;this.over=false;this.debt=0;this.lock=false;this.simT=0;this.hostT=null;this.snapAt=0;this.tid=0;this.tmap.clear();this.q.length=0;this.hover=1.5;
     for(const p of pl){const id=p[0];this.names.set(id,String(p[1]||'').slice(0,14));if(id===this.id)continue;let R=this.rem.get(id);if(!R)R=this.mkRem(id,p[1],p[2],'h');
       if(!R.av){R.av=netCloneSoldier(R.look)||netSoldier(R.look);const d=document.createElement('div');d.className='ptag';d.innerHTML='<b></b><span><i></i></span>';d.firstChild.textContent=R.name;$('markers').appendChild(d);R.tag=d;}}
@@ -7543,7 +7577,7 @@ var NET={mode:'normal',on:false,host:false,lobby:false,started:false,welcomed:fa
       if(!!save.night!==!!m.night||wxKind()!==(m.wx||'clair')){save.night=!!m.night;save.weather=m.wx==='pluie'||m.wx==='orage'?m.wx:'clair';persist();applyTime();renderTime();}   /* jour/nuit et météo de l'hôte */this.msg('Connecté. En attente du lancement par l\'hôte…');this.uiRoom();break;
     case'lobby':this.lobbyPl=m.pl||[];this.uiRoom();break;
     case'full':this.msg(m.why==='version'?'Versions du jeu différentes : mettez tous le jeu à jour.':m.why==='started'?'Cette partie a déjà commencé.':'Cette partie est complète (4 joueurs).');this.lobby=false;try{this.tx.close();}catch(e){}this.tx=null;this.uiRoom();break;
-    case'start':if(N_MODES[m.mode])this.mode=m.mode;this.started=true;this.lobby=false;this.begin(m.pl);if(this.mode==='pvp')PV.client(m.pv);this.clientStart(m.w);break;
+    case'start':if(N_MODES[m.mode])this.mode=m.mode;this.started=true;this.lobby=false;this.rid=String(m.rid||'').slice(0,40);this.res=m.res?{rid:this.rid,lv:+m.res||1}:null;this.begin(m.pl);if(this.mode==='pvp')PV.client(m.pv);this.clientStart(m.w);this.runBegin();break;
     case'pcfg':PV.takeCfg(m.cfg);this.uiRoom();break;
     case'php':if(this.on&&gameMode==='pvp'){const A=this.rem.get(m.by|0);PV.hurtMe(clamp(+m.d||0,0,600),m.by|0,A?A.center:null,!!m.g);}break;
     case'psc':if(this.on&&gameMode==='pvp'){if(Array.isArray(m.s))PV.score=[m.s[0]|0,m.s[1]|0];if(Number.isFinite(+m.t))PV.t=+m.t;
@@ -7573,7 +7607,7 @@ var NET={mode:'normal',on:false,host:false,lobby:false,started:false,welcomed:fa
     case'restart':this.restart(m.n);break;
     case'gs':if(Array.isArray(m.a)&&Array.isArray(m.b)&&m.a.length===3&&m.b.length===3)gunFx(new V3(+m.a[0],+m.a[1],+m.a[2]),new V3(+m.b[0],+m.b[1],+m.b[2]),false);break;
     case'left':{const R=this.rem.get(m.id);if(R){feed(R.name+' a quitté la partie','');this.rmRem(R);this.rem.delete(m.id);}}break;}},
-  onWave(n){if(n===wave&&this.lastWave===n)return;this.lastWave=n;wave=n;const gm=gameMode;
+  onWave(n){if(n===wave&&this.lastWave===n)return;this.lastWave=n;wave=n;const gm=gameMode;this.runWave(n);
     bigMsg(gm==='rumbling'?'THE RUMBLING · VAGUE '+n:gm==='boss'?'VAGUE DE BOSS · '+n:'VAGUE '+n,gm==='rumbling'?'Le Grand Terrassement se rapproche':gm==='boss'?'Plus fort que le précédent':n===1?'Les titans ont franchi la brèche':'Plus rapides, plus agressifs, plus coriaces');
     if(gm==='rumbling'){if(n>(save.bestRumble||1)){save.bestRumble=n;persist();}}else if(gm==='boss'){if(n>(save.bestBoss||1)){save.bestBoss=n;persist();}}else if(n>save.bestWave){save.bestWave=n;persist();}
     if(n>10&&!save.modern){save.modern=true;persist();}if(gm==='normal'&&(n===11||n===21||n===31)){player.spears=spearMax();applyEquipVisual();}},
@@ -7593,7 +7627,7 @@ var NET={mode:'normal',on:false,host:false,lobby:false,started:false,welcomed:fa
       {const sh=!!(f&256);if(av.full){netSyncInst(av);av.salW=(av.salW||0)+((f&2097152?1:0)-(av.salW||0))*Math.min(1,(R.sdt||1/60)*7);applyFist(av.fist,av.salW,av.fistSt);   /* salut des autres joueurs : poing fermé */if(av.bg){av.bAl=lerp(av.bAl||0,((f>>9)&7)/7,.25);{const v=(f>>12)&7;av.bNin=lerp(av.bNin||0,v?1:0,.25);av.ninU=lerp(av.ninU||0,v?(v-1)/6:0,.2);}alignBladeSet(av.bg,av.B,av.bAl,av.bNin,av.ori.quaternion,av.ninU);}
         if(av.rack){const m2=!!(f&32768),n=(f>>16)&15;if(av.gearM)av.gearM.visible=m2;for(const m of av.gearMAtt)m.visible=m2;if(av.scab)for(const o of av.scab)o.visible=!m2;if(av.tanks)for(const o of av.tanks)o.visible=!m2;RACK_ORD.forEach((ix,rk)=>{const s=av.rack[ix];if(!s)return;s.visible=m2&&rk<n;if(s.parent)s.parent.visible=m2&&n>0;});}   /* équipement Mk2 des autres joueurs */   /* lames de course ninja dans l'axe des bras, comme chez le joueur */const gn=!!(f&1048576);const s2=!!(f&32768)||gameMode==='pvp';const bM=av.mats&&av.mats.get(PM.blade);for(const b of av.blN)b.visible=(!(f&64)||s2&&b.material!==bM)&&!gn&&!sh;for(const b of av.blS)b.visible=!!(f&64)&&!s2&&!sh;   /* Mk2 : pas de lance en main, elles partent des avant-bras */for(const b of av.blG||[])b.visible=gn&&!sh;}else for(const b of av.bl)b.visible=!(f&64)&&!sh;}   // 256 : lames rangées
       av.g.updateMatrixWorld(true);R.far=camera.position.distanceTo(av.g.position)>85;if(av.full&&!R.far)netHair(av,R.sdt||1/60,B[3],B[4],B[5]);   /* cheveux des autres joueurs */netLod(av,R);if(av.cloth)av.cloth.mesh.visible=!R.far&&av.g.visible;R.cf=(R.cf||0)+1;const cd=camera.position.distanceTo(av.g.position);if(av.full&&!R.far&&(cd<35||(R.cf&1))){av.vel.set(B[3],B[4],B[5]);netCape(av,Math.min(.06,R.sdt?R.sdt*(cd<35?1:2):(now-(av.capeAt||now))/1000));av.capeAt=now;}   /* de près : cape simulée à chaque image (sinon elle se décolle à grande vitesse) ; de loin : une image sur deux */
-      for(let i=0;i<2;i++){const ln=av.lines[i],st=B[48+i*4];ln.visible=st>0&&!dead;if(ln.visible){const p=ln.geometry.attributes.position;av.trick.localToWorld(tA.set((i?1:-1)*.24,-.02,.06));p.setXYZ(0,tA.x,tA.y,tA.z);p.setXYZ(1,L(49+i*4),L(50+i*4),L(51+i*4));p.needsUpdate=true;}}
+      for(let i=0;i<2;i++){const ln=av.lines[i],st=B[48+i*4];ln.visible=st>0&&!dead;if(ln.visible){const p=ln.geometry.attributes.position;av.trick.localToWorld(tA.set((i?-1:1)*.24,-.02,.06));   /* même côté que chez le joueur : Q à gauche, E à droite */p.setXYZ(0,tA.x,tA.y,tA.z);p.setXYZ(1,L(49+i*4),L(50+i*4),L(51+i*4));p.needsUpdate=true;}}
       tB.set(L(0),L(1)+2.4,L(2)).project(camera);const vis=tB.z<1&&Math.abs(tB.x)<1.05&&Math.abs(tB.y)<1.05;R.tag.style.display=vis?'':'none';
       if(vis){R.tag.style.transform='translate('+((tB.x*.5+.5)*W)+'px,'+((-tB.y*.5+.5)*H)+'px)';R.tag.lastChild.firstChild.style.width=(clamp(B[45]/(B[46]||100),0,1)*100)+'%';R.tag.classList.toggle('down',dead);}
     if(R.tag&&gameMode==='pvp'){const lv=B[57]|0,tm=PV.teamOf(R.id),key=lv*10+tm;if(R.tagK!==key){R.tagK=key;R.tag.firstChild.textContent=R.name+' · '+lv;R.tag.style.color=PV_TEAM[tm].c;}}},
